@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Bilancio mensile</title>
+  <meta name="description" content="Tieni traccia di entrate e spese mese per mese, con grafici.">
+  <meta name="theme-color" content="#f9f9f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0b0b" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Bilancio">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23191919'/%3E%3Crect x='14' y='30' width='12' height='20' rx='3' fill='%23338ced'/%3E%3Crect x='38' y='18' width='12' height='32' rx='3' fill='%23e76624'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <h1 class="app-title">Bilancio mensile</h1>
+      <nav class="month-nav" aria-label="Cambia mese">
+        <button type="button" class="icon-btn" id="prevMonth" aria-label="Mese precedente">&#8249;</button>
+        <h2 class="month-label" id="monthLabel" aria-live="polite"></h2>
+        <button type="button" class="icon-btn" id="nextMonth" aria-label="Mese successivo">&#8250;</button>
+      </nav>
+      <button type="button" class="link-btn" id="todayBtn" hidden>Torna al mese corrente</button>
+    </header>
+
+    <p class="banner" id="storageBanner" hidden>
+      Questo browser non permette di salvare i dati: i movimenti andranno persi alla chiusura della pagina.
+    </p>
+
+    <main>
+      <!-- Riepilogo del mese -->
+      <section class="tiles" aria-label="Riepilogo del mese">
+        <article class="tile tile-balance">
+          <p class="tile-label">Saldo del mese</p>
+          <p class="tile-value hero" id="totBalance">0,00 €</p>
+          <p class="tile-note" id="balanceNote"></p>
+        </article>
+        <article class="tile">
+          <p class="tile-label"><span class="dot income" aria-hidden="true"></span>Entrate</p>
+          <p class="tile-value" id="totIncome">0,00 €</p>
+          <p class="tile-delta" id="deltaIncome"></p>
+        </article>
+        <article class="tile">
+          <p class="tile-label"><span class="dot expense" aria-hidden="true"></span>Spese</p>
+          <p class="tile-value" id="totExpense">0,00 €</p>
+          <p class="tile-delta" id="deltaExpense"></p>
+        </article>
+      </section>
+
+      <!-- Nuovo movimento -->
+      <section class="card" id="formCard" aria-labelledby="formTitle">
+        <h3 class="card-title" id="formTitle">Nuovo movimento</h3>
+        <form id="txForm" novalidate autocomplete="off">
+          <div class="seg" role="radiogroup" aria-label="Tipo di movimento">
+            <input type="radio" name="type" id="typeExpense" value="spesa" checked>
+            <label for="typeExpense"><span class="dot expense" aria-hidden="true"></span>Spesa</label>
+            <input type="radio" name="type" id="typeIncome" value="entrata">
+            <label for="typeIncome"><span class="dot income" aria-hidden="true"></span>Entrata</label>
+          </div>
+
+          <div class="fields">
+            <label class="field">
+              <span>Importo (€)</span>
+              <input type="text" id="amount" inputmode="decimal" placeholder="0,00" required>
+            </label>
+            <label class="field">
+              <span>Data</span>
+              <input type="date" id="date" required>
+            </label>
+            <label class="field field-wide">
+              <span>Categoria</span>
+              <input type="text" id="category" list="categoryList" maxlength="40" placeholder="Scrivi o scegli qui sotto" required>
+            </label>
+            <div class="chips field-wide" id="categoryChips" aria-label="Categorie rapide"></div>
+            <label class="field field-wide">
+              <span>Descrizione <em>(facoltativa)</em></span>
+              <input type="text" id="note" maxlength="80" placeholder="es. Affitto, spesa al supermercato…">
+            </label>
+          </div>
+          <datalist id="categoryList"></datalist>
+
+          <p class="form-error" id="formError" role="alert"></p>
+
+          <div class="form-actions">
+            <button type="submit" class="btn primary" id="submitBtn">Aggiungi</button>
+            <button type="button" class="btn ghost" id="cancelEdit" hidden>Annulla modifica</button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Grafico: entrate e spese negli ultimi mesi -->
+      <section class="card" aria-labelledby="trendTitle">
+        <div class="card-head">
+          <div>
+            <h3 class="card-title" id="trendTitle">Entrate e spese</h3>
+            <p class="card-sub">Ultimi 6 mesi · tocca un mese per aprirlo</p>
+          </div>
+          <ul class="legend" aria-label="Legenda">
+            <li><span class="key income" aria-hidden="true"></span>Entrate</li>
+            <li><span class="key expense" aria-hidden="true"></span>Spese</li>
+          </ul>
+        </div>
+        <div class="chart" id="trendChart"></div>
+      </section>
+
+      <!-- Grafico: spese per categoria -->
+      <section class="card" aria-labelledby="catTitle">
+        <h3 class="card-title" id="catTitle">Dove vanno i soldi</h3>
+        <p class="card-sub" id="catSub">Spese per categoria</p>
+        <div class="chart" id="categoryChart"></div>
+      </section>
+
+      <!-- Elenco movimenti -->
+      <section class="card" aria-labelledby="listTitle">
+        <div class="card-head">
+          <h3 class="card-title" id="listTitle">Movimenti</h3>
+          <label class="filter">
+            <span class="visually-hidden">Mostra</span>
+            <select id="listFilter">
+              <option value="tutti">Tutti</option>
+              <option value="entrata">Solo entrate</option>
+              <option value="spesa">Solo spese</option>
+            </select>
+          </label>
+        </div>
+        <ul class="tx-list" id="txList"></ul>
+        <p class="empty" id="emptyList">Nessun movimento in questo mese.</p>
+      </section>
+
+      <!-- Backup -->
+      <section class="card" aria-labelledby="backupTitle">
+        <h3 class="card-title" id="backupTitle">Backup dei dati</h3>
+        <p class="card-sub">
+          I dati restano solo in questo browser, su questo dispositivo. Esporta un backup ogni tanto,
+          così puoi recuperarli o spostarli su un altro dispositivo.
+        </p>
+        <div class="backup-actions">
+          <button type="button" class="btn" id="exportJson">Esporta backup</button>
+          <button type="button" class="btn" id="exportCsv">Esporta per Excel (CSV)</button>
+          <label class="btn" for="importFile">Importa backup</label>
+          <input type="file" id="importFile" accept="application/json,.json" class="visually-hidden">
+          <button type="button" class="btn danger" id="clearAll">Cancella tutto</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">Bilancio mensile · i tuoi dati non lasciano mai il dispositivo</footer>
+  </div>
+
+  <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden>
+    <span id="toastText"></span>
+    <button type="button" class="toast-action" id="toastAction" hidden>Annulla</button>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
